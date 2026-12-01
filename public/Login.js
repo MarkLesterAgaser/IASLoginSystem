@@ -104,6 +104,7 @@ async function show() {
     for (const id of views) $(id).classList.toggle("hidden", id !== view);
     for (const form of document.querySelectorAll("form")) form.reset();
     for (const field of document.querySelectorAll("[data-pw]")) field.type = "password";
+    for (const eye of document.querySelectorAll(".eye")) eye.classList.remove("on");
     step("fgOptions");
     updateSignup();
     updateReset();
@@ -173,12 +174,23 @@ $("resetForm").addEventListener("submit", async (event) => {
     if (res.ok) go("login", res.message); else say(res.message);
 });
 
-for (const box of document.querySelectorAll(".showPass")) {
-    box.addEventListener("change", () => {
-        for (const field of box.closest("form").querySelectorAll("[data-pw]")) {
-            field.type = box.checked ? "text" : "password";
-        }
+for (const input of document.querySelectorAll("[data-pw]")) {
+    const wrap = document.createElement("div");
+    wrap.className = "pw";
+    input.before(wrap);
+    wrap.append(input);
+
+    const eye = document.createElement("button");
+    eye.type = "button";
+    eye.className = "eye";
+    eye.setAttribute("aria-label", "Show password");
+    eye.addEventListener("click", () => {
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        eye.classList.toggle("on", show);
+        eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
     });
+    wrap.append(eye);
 }
 
 window.addEventListener("hashchange", show);

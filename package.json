@@ -3,5 +3,10 @@
     "private": true,
     "scripts": {
         "start": "node --env-file=.env server.js"
+    },
+    "dependencies": {
+        "better-sqlite3": "^13.2.0",
+        "express": "^5.3.0",
+        "nodemailer": "^10.6.2"
     }
 }

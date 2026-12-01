@@ -20,9 +20,22 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
     reset_tries INTEGER DEFAULT 0
 )`);
 
-const mailer = process.env.SMTP_USER
-    ? nodemailer.createTransport({ service: "gmail", auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } })
+const mailer = process.env.SMTP_USER && process.env.SMTP_PASS
+    ? nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+    })
     : null;
+
+if (mailer) {
+    mailer.verify()
+        .then(() => console.log("Email ready. Sending as " + process.env.SMTP_USER))
+        .catch((error) => console.error("Email login failed:", error.message));
+} else {
+    console.warn("SMTP_USER or SMTP_PASS is missing in .env. Codes print here instead of email.");
+}
 
 const hash = (text, salt) => crypto.scryptSync(text, salt, 64).toString("hex");
 const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");
@@ -103,12 +116,18 @@ app.post("/api/forgot/email", async (req, res) => {
         const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
         db.prepare("UPDATE users SET reset_hash = ?, reset_until = ?, reset_tries = 0 WHERE id = ?")
             .run(sha(code), Date.now() + 5 * 60000, user.id);
-        const text = "Your Secure Login reset code is " + code + ". It expires in 5 minutes.";
         try {
-            if (mailer) await mailer.sendMail({ from: process.env.SMTP_USER, to: user.email, subject: "Your reset code", text });
-            else console.log("[email not set up] To " + user.email + ": " + text);
+            if (!mailer) throw new Error("Email is not set up in .env");
+            await mailer.sendMail({
+                from: '"Secure Login" <' + process.env.SMTP_USER + '>',
+                to: user.email,
+                subject: "Your Secure Login reset code",
+                text: "Your reset code is " + code + ". It expires in 5 minutes. If you did not ask for it, ignore this email."
+            });
+            console.log("Reset code emailed to " + user.email);
         } catch (error) {
             console.error("Email failed:", error.message);
+            console.log("Dev fallback. Code for " + user.username + " is " + code);
         }
     }
     res.json({ ok: true, message: "If the account exists, a code was sent to its email. It expires in 5 minutes." });
