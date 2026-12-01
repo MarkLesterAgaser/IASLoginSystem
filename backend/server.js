@@ -1,10 +1,11 @@
+const path = require("path");
 const express = require("express");
 const Database = require("better-sqlite3");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
-const Rules = require("./public/rules.js");
+const Rules = require("../frontend/rules.js");
 
-const db = new Database("users.db");
+const db = new Database(path.join(__dirname, "..", "database", "users.db"));
 db.exec(`CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
@@ -85,7 +86,7 @@ function sessionOf(req) {
 
 const app = express();
 app.use(express.json());
-app.use(express.static("public"));
+app.use(express.static(path.join(__dirname, "..", "frontend")));
 app.get("/", (req, res) => res.redirect("/Login.html"));
 
 app.post("/api/signup", (req, res) => {

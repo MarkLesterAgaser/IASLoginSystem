@@ -2,7 +2,7 @@
     "name": "ia-login",
     "private": true,
     "scripts": {
-        "start": "node --env-file=.env server.js"
+        "start": "node --env-file=.env backend/server.js"
     },
     "dependencies": {
         "better-sqlite3": "^13.2.0",
