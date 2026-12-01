@@ -20,6 +20,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
     reset_tries INTEGER DEFAULT 0
 )`);
 
+try {
+    db.exec("ALTER TABLE users ADD COLUMN reset_requested_at INTEGER DEFAULT 0");
+} catch (error) {
+    if (!error.message.includes("duplicate column name: reset_requested_at")) throw error;
+}
+
 const mailer = process.env.SMTP_USER && process.env.SMTP_PASS
     ? nodemailer.createTransport({
         host: "smtp.gmail.com",
@@ -43,6 +49,26 @@ const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.fr
 const clean = (value) => String(value || "").trim();
 const fail = (res, message, status = 400) => res.status(status).json({ ok: false, message });
 const findUser = (name) => db.prepare("SELECT * FROM users WHERE username = ?").get(clean(name).toLowerCase());
+const findByBoth = (username, email) =>
+    db.prepare("SELECT * FROM users WHERE username = ? AND email = ?")
+        .get(clean(username).toLowerCase(), clean(email).toLowerCase());
+
+async function sendMail(to, subject, text) {
+    try {
+        if (!mailer) throw new Error("Email is not set up in .env");
+        await mailer.sendMail({
+            from: '"Secure Login" <' + process.env.SMTP_USER + '>',
+            to,
+            subject,
+            text
+        });
+        console.log("Reset code emailed to " + to);
+        return true;
+    } catch (error) {
+        console.error("Email failed:", error.message);
+        return false;
+    }
+}
 
 const sessions = new Map();
 function sessionOf(req) {
@@ -111,36 +137,29 @@ app.post("/api/logout", (req, res) => {
 });
 
 app.post("/api/forgot/email", async (req, res) => {
-    const user = findUser(req.body.username);
+    const user = findByBoth(req.body.username, req.body.email);
     if (user) {
         const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-        db.prepare("UPDATE users SET reset_hash = ?, reset_until = ?, reset_tries = 0 WHERE id = ?")
-            .run(sha(code), Date.now() + 5 * 60000, user.id);
-        try {
-            if (!mailer) throw new Error("Email is not set up in .env");
-            await mailer.sendMail({
-                from: '"Secure Login" <' + process.env.SMTP_USER + '>',
-                to: user.email,
-                subject: "Your Secure Login reset code",
-                text: "Your reset code is " + code + ". It expires in 5 minutes. If you did not ask for it, ignore this email."
-            });
-            console.log("Reset code emailed to " + user.email);
-        } catch (error) {
-            console.error("Email failed:", error.message);
-            console.log("Dev fallback. Code for " + user.username + " is " + code);
-        }
+        db.prepare("UPDATE users SET reset_hash = ?, reset_until = ?, reset_tries = 0, reset_requested_at = ? WHERE id = ?")
+            .run(sha(code), Date.now() + 5 * 60000, Date.now(), user.id);
+        console.log("Account found for " + user.username + ". Database updated.");
+        const sent = await sendMail(user.email, "Your Secure Login reset code",
+            "Your reset code is " + code + ". It expires in 5 minutes. If you did not ask for it, ignore this email.");
+        if (!sent) console.log("Dev fallback. Code for " + user.username + " is " + code);
+    } else {
+        console.log("No account matches that username and email. No email sent.");
     }
     res.json({ ok: true, message: "If the account exists, a code was sent to its email. It expires in 5 minutes." });
 });
 
 app.post("/api/forgot/question", (req, res) => {
-    const user = findUser(req.body.username);
+    const user = findByBoth(req.body.username, req.body.email);
     const fake = Rules.QUESTIONS[clean(req.body.username).length % Rules.QUESTIONS.length];
     res.json({ ok: true, question: user ? user.question : fake });
 });
 
 app.post("/api/reset", (req, res) => {
-    const user = findUser(req.body.username);
+    const user = findByBoth(req.body.username, req.body.email);
     const proof = clean(req.body.proof);
     const password = String(req.body.password || "");
     let ok = false;

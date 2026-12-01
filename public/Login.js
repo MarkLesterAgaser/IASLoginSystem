@@ -63,6 +63,7 @@ const steps = ["fgOptions", "fgAsk", "fgReset"];
 let flash = null;
 let method = "";
 let resetName = "";
+let resetEmail = "";
 
 function say(text, ok) {
     message.textContent = text;
@@ -152,24 +153,27 @@ $("fgBack").addEventListener("click", () => { step("fgOptions"); say(""); });
 $("askForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     resetName = $("fgUser").value.trim().toLowerCase();
+    resetEmail = $("fgEmail").value.trim().toLowerCase();
+    const body = { username: resetName, email: resetEmail };
+
     if (method === "email") {
-        const res = await api("forgot/email", { username: resetName });
+        const res = await api("forgot/email", body);
         $("proofLabel").textContent = "Code from your email";
-        step("fgReset");
         say(res.message, true);
     } else {
-        const res = await api("forgot/question", { username: resetName });
+        const res = await api("forgot/question", body);
         $("proofLabel").textContent = res.question;
-        step("fgReset");
         say("Answer your security question to continue.", true);
     }
+    step("fgReset");
     updateReset();
 });
 
 $("resetForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const res = await api("reset", {
-        username: resetName, method: method, proof: $("rsProof").value, password: $("rsPass").value
+        username: resetName, email: resetEmail, method: method,
+        proof: $("rsProof").value, password: $("rsPass").value
     });
     if (res.ok) go("login", res.message); else say(res.message);
 });
