@@ -26,21 +26,22 @@ try {
     if (!error.message.includes("duplicate column name: reset_requested_at")) throw error;
 }
 
+const smtpPort = Number(process.env.SMTP_PORT || 465);
 const mailer = process.env.SMTP_USER && process.env.SMTP_PASS
     ? nodemailer.createTransport({
-        host: "smtp.gmail.com",
-        port: 465,
-        secure: true,
+        host: process.env.SMTP_HOST || "smtp.gmail.com",
+        port: smtpPort,
+        secure: smtpPort === 465,
         auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
     })
     : null;
 
 if (mailer) {
     mailer.verify()
-        .then(() => console.log("Email ready. Sending as " + process.env.SMTP_USER))
+        .then(() => console.log("Email ready. Sending as " + (process.env.SMTP_FROM || process.env.SMTP_USER)))
         .catch((error) => console.error("Email login failed:", error.message));
 } else {
-    console.warn("SMTP_USER or SMTP_PASS is missing in .env. Codes print here instead of email.");
+    console.warn("SMTP_USER or SMTP_PASS is missing in .env. No emails will be sent.");
 }
 
 const hash = (text, salt) => crypto.scryptSync(text, salt, 64).toString("hex");
@@ -54,15 +55,14 @@ const findByBoth = (username, email) =>
         .get(clean(username).toLowerCase(), clean(email).toLowerCase());
 
 async function sendMail(to, subject, text) {
+    if (!mailer) {
+        console.log("Email is not set up. Nothing was sent to " + to + ".");
+        return false;
+    }
     try {
-        if (!mailer) throw new Error("Email is not set up in .env");
-        await mailer.sendMail({
-            from: '"Secure Login" <' + process.env.SMTP_USER + '>',
-            to,
-            subject,
-            text
-        });
-        console.log("Reset code emailed to " + to);
+        const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+        const info = await mailer.sendMail({ from: '"Secure Login" <' + from + '>', to, subject, text });
+        console.log("Email sent to " + to + " (" + info.response + ")");
         return true;
     } catch (error) {
         console.error("Email failed:", error.message);
@@ -143,9 +143,8 @@ app.post("/api/forgot/email", async (req, res) => {
         db.prepare("UPDATE users SET reset_hash = ?, reset_until = ?, reset_tries = 0, reset_requested_at = ? WHERE id = ?")
             .run(sha(code), Date.now() + 5 * 60000, Date.now(), user.id);
         console.log("Account found for " + user.username + ". Database updated.");
-        const sent = await sendMail(user.email, "Your Secure Login reset code",
+        await sendMail(user.email, "Your Secure Login reset code",
             "Your reset code is " + code + ". It expires in 5 minutes. If you did not ask for it, ignore this email.");
-        if (!sent) console.log("Dev fallback. Code for " + user.username + " is " + code);
     } else {
         console.log("No account matches that username and email. No email sent.");
     }

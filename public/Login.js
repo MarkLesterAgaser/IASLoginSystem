@@ -148,8 +148,6 @@ for (const button of document.querySelectorAll("[data-method]")) {
     });
 }
 
-$("fgBack").addEventListener("click", () => { step("fgOptions"); say(""); });
-
 $("askForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     resetName = $("fgUser").value.trim().toLowerCase();
@@ -195,6 +193,13 @@ for (const input of document.querySelectorAll("[data-pw]")) {
         eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
     });
     wrap.append(eye);
+}
+
+for (const button of document.querySelectorAll("[data-go]")) {
+    button.addEventListener("click", () => { location.hash = button.dataset.go; });
+}
+for (const button of document.querySelectorAll("[data-step]")) {
+    button.addEventListener("click", () => { step(button.dataset.step); say(""); });
 }
 
 window.addEventListener("hashchange", show);
