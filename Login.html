@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Secure Login</title>
+    <meta name="Mark Lester" content="MyNameIsLester" />
+    <link rel="stylesheet" href="Login.css" />
+</head>
+<body>
+    <main class="card">
+        <p class="brand">Secure Login</p>
+        <p id="message" role="alert"></p>
+
+        <section id="login" class="narrow">
+            <h2>Welcome back</h2>
+            <p class="sub">Log in to continue.</p>
+            <form id="loginForm">
+                <label for="loginUser">Username</label>
+                <input id="loginUser" type="text" autocomplete="username" />
+                <label for="loginPass">Password</label>
+                <input id="loginPass" type="password" data-pw autocomplete="current-password" />
+                <label class="inline"><input type="checkbox" class="showPass" /> Show password</label>
+                <button type="submit">Log in</button>
+            </form>
+            <p class="links"><a href="#forgot">Forgot password?</a></p>
+            <p class="links">Don't have an account? <a href="#signup">Sign Up</a></p>
+        </section>
+
+        <section id="signup" class="hidden">
+            <h2>Create your account</h2>
+            <p class="sub">Pick a strong password and watch the checklist turn green.</p>
+            <form id="signupForm" class="split">
+                <div>
+                    <label for="suUser">Username</label>
+                    <input id="suUser" type="text" autocomplete="username" />
+                    <label for="suEmail">Email</label>
+                    <input id="suEmail" type="email" autocomplete="email" />
+                    <label for="suPass">Password</label>
+                    <input id="suPass" type="password" data-pw autocomplete="new-password" />
+                    <label for="suConfirm">Confirm password</label>
+                    <input id="suConfirm" type="password" data-pw autocomplete="new-password" />
+                    <label class="inline"><input type="checkbox" class="showPass" /> Show passwords</label>
+                    <label for="suQuestion">Security question</label>
+                    <select id="suQuestion"></select>
+                    <label for="suAnswer">Answer</label>
+                    <input id="suAnswer" type="text" autocomplete="off" />
+                    <button type="submit" id="suButton" disabled>Create account</button>
+                </div>
+                <aside class="checks" id="suChecks"></aside>
+            </form>
+            <p class="links">Already have an account? <a href="#login">Log in</a></p>
+        </section>
+
+        <section id="forgot" class="hidden">
+            <div id="fgOptions" class="narrow">
+                <h2>Forgot your password?</h2>
+                <p class="sub">Choose how you want to prove it is you.</p>
+                <div class="options">
+                    <button type="button" class="option" data-method="email"><b>Email code</b><span>We send a 6 digit code to your email.</span></button>
+                    <button type="button" class="option" data-method="question"><b>Security question</b><span>Answer the question you picked at sign up.</span></button>
+                    <button type="button" class="option" disabled><b>Biometrics</b><span>Fingerprint or face. Not available on a PC.</span><em>Unavailable</em></button>
+                    <button type="button" class="option" disabled><b>Authenticator app</b><span>Use a code from your phone app.</span><em>Unavailable</em></button>
+                    <button type="button" class="option" disabled><b>SMS code</b><span>Get a text message on your phone.</span><em>Unavailable</em></button>
+                    <button type="button" class="option" disabled><b>Backup codes</b><span>Use one of your saved recovery codes.</span><em>Unavailable</em></button>
+                </div>
+                <p class="links"><a href="#login">Back to log in</a></p>
+            </div>
+
+            <div id="fgAsk" class="narrow hidden">
+                <h2 id="askTitle"></h2>
+                <p class="sub">Enter your username to continue.</p>
+                <form id="askForm">
+                    <label for="fgUser">Username</label>
+                    <input id="fgUser" type="text" autocomplete="username" />
+                    <button type="submit">Continue</button>
+                </form>
+                <p class="links"><button type="button" class="link" id="fgBack">Choose another method</button></p>
+            </div>
+
+            <div id="fgReset" class="hidden">
+                <h2>Set a new password</h2>
+                <p class="sub">Verify yourself, then choose a password that passes every requirement.</p>
+                <form id="resetForm" class="split">
+                    <div>
+                        <label for="rsProof" id="proofLabel"></label>
+                        <input id="rsProof" type="text" autocomplete="off" />
+                        <label for="rsPass">New password</label>
+                        <input id="rsPass" type="password" data-pw autocomplete="new-password" />
+                        <label for="rsConfirm">Confirm new password</label>
+                        <input id="rsConfirm" type="password" data-pw autocomplete="new-password" />
+                        <label class="inline"><input type="checkbox" class="showPass" /> Show passwords</label>
+                        <button type="submit" id="rsButton" disabled>Reset password</button>
+                    </div>
+                    <aside class="checks" id="rsChecks"></aside>
+                </form>
+            </div>
+        </section>
+
+        <section id="welcome" class="hidden narrow">
+            <h2>You are in</h2>
+            <p class="sub" id="welcomeText"></p>
+            <button type="button" id="logoutButton">Log out</button>
+        </section>
+    </main>
+
+    <script src="rules.js"></script>
+    <script src="Login.js"></script>
+</body>
+</html>

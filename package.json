@@ -1,0 +1,7 @@
+{
+    "name": "ia-login",
+    "private": true,
+    "scripts": {
+        "start": "node --env-file=.env server.js"
+    }
+}
