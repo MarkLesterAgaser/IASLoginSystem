@@ -80,14 +80,20 @@ function step(name) {
 }
 
 const suChecks = buildChecks($("suChecks"));
+const termsItem = document.createElement("li");
+termsItem.textContent = "Accept the terms and conditions";
+$("suChecks").querySelector(".reqList").append(termsItem);
 const rsChecks = buildChecks($("rsChecks"));
 for (const q of QUESTIONS) $("suQuestion").add(new Option(q, q));
 
 function updateSignup() {
     const u = $("suUser").value.trim();
-    const ok = suChecks($("suPass").value, u, $("suConfirm").value);
+    const passOk = suChecks($("suPass").value, u, $("suConfirm").value);
     const emailOk = /^\S+@\S+\.\S+$/.test($("suEmail").value.trim());
-    $("suButton").disabled = !(ok && USER_RE.test(u) && emailOk && $("suAnswer").value.trim());
+    const accepted = $("suTerms").checked;
+
+    termsItem.dataset.state = accepted ? "pass" : ($("suPass").value === "" ? "idle" : "fail");
+    $("suButton").disabled = !(passOk && accepted && USER_RE.test(u) && emailOk && $("suAnswer").value.trim());
 }
 
 function updateReset() {
@@ -121,7 +127,8 @@ $("signupForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const res = await api("signup", {
         username: $("suUser").value, email: $("suEmail").value, password: $("suPass").value,
-        question: $("suQuestion").value, answer: $("suAnswer").value
+        question: $("suQuestion").value, answer: $("suAnswer").value,
+        terms: $("suTerms").checked
     });
     if (res.ok) go("login", res.message); else say(res.message);
 });

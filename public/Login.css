@@ -353,3 +353,50 @@ button.back:hover:not(:disabled) {
     flex-wrap: wrap;
     gap: 0.25rem 1.5rem;
 }
+
+details.terms {
+    margin: 0 0 1rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+details.terms summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.7rem 0.85rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+
+details.terms summary::-webkit-details-marker {
+    display: none;
+}
+
+details.terms summary::after {
+    content: "\25BE";
+    transition: transform 0.2s;
+}
+
+details.terms[open] summary::after {
+    transform: rotate(180deg);
+}
+
+.termsBody {
+    max-height: 9rem;
+    padding: 0 0.85rem 0.5rem;
+    overflow-y: auto;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.termsBody p {
+    margin: 0 0 0.5rem;
+}
+
+label.inline input[type="checkbox"] {
+    accent-color: var(--ink);
+}

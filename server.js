@@ -26,6 +26,12 @@ try {
     if (!error.message.includes("duplicate column name: reset_requested_at")) throw error;
 }
 
+try {
+    db.exec("ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER DEFAULT 0");
+} catch (error) {
+    if (!error.message.includes("duplicate column name: terms_accepted_at")) throw error;
+}
+
 const smtpPort = Number(process.env.SMTP_PORT || 465);
 const mailer = process.env.SMTP_USER && process.env.SMTP_PASS
     ? nodemailer.createTransport({
@@ -93,10 +99,11 @@ app.post("/api/signup", (req, res) => {
     if (!Rules.valid(password, username, password)) return fail(res, "The password does not meet every requirement.");
     if (!Rules.QUESTIONS.includes(req.body.question) || !answer) return fail(res, "Pick a security question and answer it.");
     if (findUser(username)) return fail(res, "That username is not available.");
+    if (req.body.terms !== true) return fail(res, "You must accept the terms and conditions.");
 
     const salt = crypto.randomBytes(16).toString("hex");
-    db.prepare("INSERT INTO users (username, email, pass_hash, salt, question, answer_hash) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(username, email, hash(password, salt), salt, req.body.question, hash(answer, salt));
+    db.prepare("INSERT INTO users (username, email, pass_hash, salt, question, answer_hash, terms_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(username, email, hash(password, salt), salt, req.body.question, hash(answer, salt), Date.now());
     res.json({ ok: true, message: "Account created. You can log in now." });
 });
 

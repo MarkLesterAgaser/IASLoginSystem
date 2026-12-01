@@ -44,6 +44,19 @@
                     <select id="suQuestion"></select>
                     <label for="suAnswer">Answer</label>
                     <input id="suAnswer" type="text" autocomplete="off" />
+                    <details class="terms">
+                        <summary>Terms and conditions</summary>
+                        <div class="termsBody">
+                            <p>This site is a class project for Information Assurance.</p>
+                            <p>1. You give a real email so the site sends you reset codes.</p>
+                            <p>2. The site stores your username, email, a hashed password, and a hashed security answer.</p>
+                            <p>3. The site never stores your plain password.</p>
+                            <p>4. The site records failed logins and locks an account for 60 seconds after 5 wrong tries.</p>
+                            <p>5. You keep your password private and you answer for activity on your account.</p>
+                            <p>6. Do not reuse a password from another site.</p>
+                        </div>
+                    </details>
+                    <label class="inline"><input type="checkbox" id="suTerms" /> I accept the terms and conditions</label>
                     <button type="submit" id="suButton" disabled>Create account</button>
                 </div>
                 <aside class="checks" id="suChecks"></aside>
