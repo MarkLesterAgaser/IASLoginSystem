@@ -17,7 +17,7 @@ async function sendToServer(path, data) {
     return response.json();
 }
 
-// ---------- Messages and screens ----------
+// error
 function showMessage(text, isGood) {
     const message = byId("message");
     message.textContent = text;
@@ -60,6 +60,8 @@ function lockLogin(seconds) {
     loginLockInterval = setInterval(updateLoginLock, 1000);
 }
 
+
+
 function showStep(stepId) {
     for (let i = 0; i < forgotSteps.length; i++) {
         if (forgotSteps[i] == stepId) {
@@ -69,6 +71,8 @@ function showStep(stepId) {
         }
     }
 }
+
+
 
 // Shows one page and hides the others. The text is an optional good message.
 function showPage(name, text) {
