@@ -15,31 +15,38 @@
         <section id="login" class="narrow">
             <h2>Welcome back</h2>
             <p class="sub">Log in to continue.</p>
-            <form id="loginForm">
+            <form id="loginForm" onsubmit="logIn(event)">
                 <label for="loginUser">Username</label>
                 <input id="loginUser" type="text" autocomplete="username" />
                 <label for="loginPass">Password</label>
-                <input id="loginPass" type="password" data-pw autocomplete="current-password" />
+                <div class="pw">
+                    <input id="loginPass" type="password" data-pw autocomplete="current-password" />
+                    <button type="button" class="eye" onclick="toggleEye(this)" aria-label="Show or hide password"></button>
+                </div>
                 <button type="submit">Log in</button>
             </form>
-            <p class="links"><a href="#forgot">Forgot password?</a></p>
-            <p class="links">Don't have an account? <a href="#signup">Sign Up</a></p>
+            <p class="links"><a href="#" onclick="showPage('forgot'); return false;">Forgot password?</a></p>
+            <p class="links">Don't have an account? <a href="#" onclick="showPage('signup'); return false;">Sign Up</a></p>
         </section>
 
         <section id="signup" class="hidden">
-            <button type="button" class="back" data-go="login">← Back to log in</button>
+            <button type="button" class="back" onclick="showPage('login')">← Back to log in</button>
             <h2>Create your account</h2>
             <p class="sub">Pick a strong password and watch the checklist turn green.</p>
-            <form id="signupForm" class="split">
+            <form id="signupForm" class="split" onsubmit="signUp(event)" oninput="updateSignup()">
                 <div>
                     <label for="suUser">Username</label>
                     <input id="suUser" type="text" autocomplete="username" />
-                    <label for="suEmail">Email</label>
-                    <input id="suEmail" type="email" autocomplete="email" />
                     <label for="suPass">Password</label>
-                    <input id="suPass" type="password" data-pw autocomplete="new-password" />
+                    <div class="pw">
+                        <input id="suPass" type="password" data-pw autocomplete="new-password" />
+                        <button type="button" class="eye" onclick="toggleEye(this)" aria-label="Show or hide password"></button>
+                    </div>
                     <label for="suConfirm">Confirm password</label>
-                    <input id="suConfirm" type="password" data-pw autocomplete="new-password" />
+                    <div class="pw">
+                        <input id="suConfirm" type="password" data-pw autocomplete="new-password" />
+                        <button type="button" class="eye" onclick="toggleEye(this)" aria-label="Show or hide password"></button>
+                    </div>
                     <label for="suQuestion">Security question</label>
                     <select id="suQuestion"></select>
                     <label for="suAnswer">Answer</label>
@@ -48,8 +55,8 @@
                         <summary>Terms and conditions</summary>
                         <div class="termsBody">
                             <p>This site is a class project for Information Assurance.</p>
-                            <p>1. You give a real email so the site sends you reset codes.</p>
-                            <p>2. The site stores your username, email, a hashed password, and a hashed security answer.</p>
+                            <p>1. You pick a security question and answer it. The site uses it to reset your password.</p>
+                            <p>2. The site stores your username, a hashed password, and a hashed security answer.</p>
                             <p>3. The site never stores your plain password.</p>
                             <p>4. The site records failed logins and locks an account for 60 seconds after 5 wrong tries.</p>
                             <p>5. You keep your password private and you answer for activity on your account.</p>
@@ -61,17 +68,17 @@
                 </div>
                 <aside class="checks" id="suChecks"></aside>
             </form>
-            <p class="links">Already have an account? <a href="#login">Log in</a></p>
+            <p class="links">Already have an account? <a href="#" onclick="showPage('login'); return false;">Log in</a></p>
         </section>
 
         <section id="forgot" class="hidden">
             <div id="fgOptions" class="narrow">
-                <button type="button" class="back" data-go="login">← Back to log in</button>
+                <button type="button" class="back" onclick="showPage('login')">← Back to log in</button>
                 <h2>Forgot your password?</h2>
                 <p class="sub">Choose how you want to prove it is you.</p>
                 <div class="options">
-                    <button type="button" class="option" data-method="email"><b>Email code</b><span>We send a 6 digit code to your email.</span></button>
-                    <button type="button" class="option" data-method="question"><b>Security question</b><span>Answer the question you picked at sign up.</span></button>
+                    <button type="button" class="option" disabled><b>Email code</b><span>We send a 6 digit code to your email.</span><em>Unavailable</em></button>
+                    <button type="button" class="option" onclick="showStep('fgAsk'); showMessage('', false)"><b>Security question</b><span>Answer the question you picked at sign up.</span></button>
                     <button type="button" class="option" disabled><b>Biometrics</b><span>Fingerprint or face. Not available on a PC.</span><em>Unavailable</em></button>
                     <button type="button" class="option" disabled><b>Authenticator app</b><span>Use a code from your phone app.</span><em>Unavailable</em></button>
                     <button type="button" class="option" disabled><b>SMS code</b><span>Get a text message on your phone.</span><em>Unavailable</em></button>
@@ -80,33 +87,37 @@
             </div>
 
             <div id="fgAsk" class="narrow hidden">
-                <button type="button" class="back" data-step="fgOptions">← Choose another method</button>
-                <h2 id="askTitle"></h2>
-                <p class="sub">Enter your username and the email you signed up with.</p>
-                <form id="askForm">
+                <button type="button" class="back" onclick="showStep('fgOptions'); showMessage('', false)">← Choose another method</button>
+                <h2>Security question</h2>
+                <p class="sub">Enter your username to continue.</p>
+                <form id="askForm" onsubmit="askQuestion(event)">
                     <label for="fgUser">Username</label>
                     <input id="fgUser" type="text" autocomplete="username" />
-                    <label for="fgEmail">Email</label>
-                    <input id="fgEmail" type="email" autocomplete="email" />
                     <button type="submit">Continue</button>
                 </form>
             </div>
 
             <div id="fgReset" class="hidden">
                 <div class="navrow">
-                    <button type="button" class="back" data-step="fgOptions">← Choose another method</button>
-                    <button type="button" class="back" data-go="login">← Back to log in</button>
+                    <button type="button" class="back" onclick="showStep('fgOptions'); showMessage('', false)">← Choose another method</button>
+                    <button type="button" class="back" onclick="showPage('login')">← Back to log in</button>
                 </div>
                 <h2>Set a new password</h2>
-                <p class="sub">Verify yourself, then choose a password that passes every requirement.</p>
-                <form id="resetForm" class="split">
+                <p class="sub">Answer your question, then choose a password that passes every requirement.</p>
+                <form id="resetForm" class="split" onsubmit="resetPassword(event)" oninput="updateReset()">
                     <div>
                         <label for="rsProof" id="proofLabel"></label>
                         <input id="rsProof" type="text" autocomplete="off" />
                         <label for="rsPass">New password</label>
-                        <input id="rsPass" type="password" data-pw autocomplete="new-password" />
+                        <div class="pw">
+                            <input id="rsPass" type="password" data-pw autocomplete="new-password" />
+                            <button type="button" class="eye" onclick="toggleEye(this)" aria-label="Show or hide password"></button>
+                        </div>
                         <label for="rsConfirm">Confirm new password</label>
-                        <input id="rsConfirm" type="password" data-pw autocomplete="new-password" />
+                        <div class="pw">
+                            <input id="rsConfirm" type="password" data-pw autocomplete="new-password" />
+                            <button type="button" class="eye" onclick="toggleEye(this)" aria-label="Show or hide password"></button>
+                        </div>
                         <button type="submit" id="rsButton" disabled>Reset password</button>
                     </div>
                     <aside class="checks" id="rsChecks"></aside>
@@ -117,7 +128,7 @@
         <section id="welcome" class="hidden narrow">
             <h2>You are in</h2>
             <p class="sub" id="welcomeText"></p>
-            <button type="button" id="logoutButton">Log out</button>
+            <button type="button" onclick="logOut()">Log out</button>
         </section>
     </main>
 

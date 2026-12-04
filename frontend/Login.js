@@ -1,213 +1,236 @@
-function buildChecks(box) {
-    box.innerHTML =
-        "<h2>Requirements (must pass)</h2><ul class='reqList'></ul>" +
-        "<h2>Policy (recommended)</h2><ul class='polList'></ul>" +
-        "<p class='strength'></p>";
-    const reqUl = box.querySelector(".reqList");
-    const polUl = box.querySelector(".polList");
-    const strength = box.querySelector(".strength");
+const pages = ["login", "signup", "forgot", "welcome"];
+const forgotSteps = ["fgOptions", "fgAsk", "fgReset"];
+let resetName = "";  // the username typed in forgot password
 
-    const makeItems = (ul, rules) => rules.map((rule) => {
-        const li = document.createElement("li");
-        li.textContent = rule.text;
-        ul.append(li);
-        return li;
-    });
-    const reqItems = makeItems(reqUl, REQUIRED);
-    const polItems = makeItems(polUl, POLICY);
-
-    return function update(p, u, c) {
-        let reqPassed = 0;
-        let polPassed = 0;
-        REQUIRED.forEach((rule, i) => {
-            const ok = rule.test(p, u, c);
-            if (ok) reqPassed++;
-            reqItems[i].dataset.state = p === "" ? "idle" : ok ? "pass" : "fail";
-        });
-        POLICY.forEach((rule, i) => {
-            const ok = rule.test(p, u, c);
-            if (ok) polPassed++;
-            polItems[i].dataset.state = p === "" ? "idle" : ok ? "pass" : "fail";
-        });
-
-        if (p === "") {
-            strength.textContent = "";
-        } else if (reqPassed < REQUIRED.length) {
-            strength.textContent = "Strength: not accepted yet";
-        } else if (polPassed === POLICY.length) {
-            strength.textContent = "Strength: Strong";
-        } else if (polPassed >= POLICY.length - 2) {
-            strength.textContent = "Strength: Good";
-        } else {
-            strength.textContent = "Strength: Fair";
-        }
-        return reqPassed === REQUIRED.length;
-    };
+function byId(id) {
+    return document.getElementById(id);
 }
 
-
-const $ = (id) => document.getElementById(id);
-
-async function api(path, body) {
-    const res = await fetch("/api/" + path, {
+async function sendToServer(path, data) {
+    const response = await fetch("/api/" + path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body || {})
+        body: JSON.stringify(data || {})
     });
-    return res.json();
+    return response.json();
 }
 
-const message = $("message");
-const views = ["login", "signup", "forgot", "welcome"];
-const steps = ["fgOptions", "fgAsk", "fgReset"];
-let flash = null;
-let method = "";
-let resetName = "";
-let resetEmail = "";
-
-function say(text, ok) {
+// ---------- Messages and screens ----------
+function showMessage(text, isGood) {
+    const message = byId("message");
     message.textContent = text;
-    message.className = text ? (ok ? "ok" : "error") : "";
+    if (text == "") {
+        message.className = "";
+    } else if (isGood) {
+        message.className = "ok";
+    } else {
+        message.className = "error";
+    }
 }
 
-function go(view, text) {
-    flash = text ? { text: text, ok: true } : null;
-    location.hash = view;
+function showStep(stepId) {
+    for (let i = 0; i < forgotSteps.length; i++) {
+        if (forgotSteps[i] == stepId) {
+            byId(forgotSteps[i]).classList.remove("hidden");
+        } else {
+            byId(forgotSteps[i]).classList.add("hidden");
+        }
+    }
 }
 
-function step(name) {
-    for (const id of steps) $(id).classList.toggle("hidden", id !== name);
+// Shows one page and hides the others. The text is an optional good message.
+function showPage(name, text) {
+    for (let i = 0; i < pages.length; i++) {
+        if (pages[i] == name) {
+            byId(pages[i]).classList.remove("hidden");
+        } else {
+            byId(pages[i]).classList.add("hidden");
+        }
+    }
+
+    const forms = document.querySelectorAll("form");
+    for (let i = 0; i < forms.length; i++) {
+        forms[i].reset();
+    }
+    const passwordFields = document.querySelectorAll("[data-pw]");
+    for (let i = 0; i < passwordFields.length; i++) {
+        passwordFields[i].type = "password";
+    }
+    const eyes = document.querySelectorAll(".eye");
+    for (let i = 0; i < eyes.length; i++) {
+        eyes[i].classList.remove("on");
+    }
+
+    resetName = "";
+    showStep("fgOptions");
+    updateSignup();
+    updateReset();
+    showMessage(text || "", true);
 }
 
-const suChecks = buildChecks($("suChecks"));
-const termsItem = document.createElement("li");
-termsItem.textContent = "Accept the terms and conditions";
-$("suChecks").querySelector(".reqList").append(termsItem);
-const rsChecks = buildChecks($("rsChecks"));
-for (const q of QUESTIONS) $("suQuestion").add(new Option(q, q));
+function showWelcome(name) {
+    showPage("welcome");
+    byId("welcomeText").textContent = "Welcome, " + name + ". You are logged in.";
+}
+
+function toggleEye(button) {
+    const input = button.previousElementSibling;
+    if (input.type == "password") {
+        input.type = "text";
+        button.classList.add("on");
+    } else {
+        input.type = "password";
+        button.classList.remove("on");
+    }
+}
+
+// ---------- Live checklist ----------
+function stateOf(password, passed) {
+    if (password == "") return "idle";
+    if (passed) return "pass";
+    return "fail";
+}
+
+function makeListHtml(results, password) {
+    let html = "";
+    for (let i = 0; i < results.length; i++) {
+        html += "<li data-state='" + stateOf(password, results[i].passed) + "'>" + results[i].text + "</li>";
+    }
+    return html;
+}
+
+// Draws both lists. Returns true when every requirement passes.
+// termsChecked is only given on the signup page. It adds the terms row.
+function updateChecks(box, password, username, confirm, termsChecked) {
+    const requirements = checkRequirements(password, username, confirm);
+    const policy = checkPolicy(password);
+
+    let requirementsOk = true;
+    for (let i = 0; i < requirements.length; i++) {
+        if (requirements[i].passed == false) requirementsOk = false;
+    }
+
+    let policyPassed = 0;
+    for (let i = 0; i < policy.length; i++) {
+        if (policy[i].passed) policyPassed++;
+    }
+
+    let termsRow = "";
+    if (termsChecked != undefined) {
+        let state = "pass";
+        if (termsChecked == false) state = stateOf(password, false);
+        termsRow = "<li data-state='" + state + "'>Accept the terms and conditions</li>";
+    }
+
+    let strength = "";
+    if (password != "") {
+        if (requirementsOk == false) {
+            strength = "Strength: not accepted yet";
+        } else if (policyPassed == policy.length) {
+            strength = "Strength: Strong";
+        } else if (policyPassed >= policy.length - 2) {
+            strength = "Strength: Good";
+        } else {
+            strength = "Strength: Fair";
+        }
+    }
+
+    box.innerHTML =
+        "<h2>Requirements (must pass)</h2><ul class='reqList'>" + makeListHtml(requirements, password) + termsRow + "</ul>" +
+        "<h2>Policy (recommended)</h2><ul class='polList'>" + makeListHtml(policy, password) + "</ul>" +
+        "<p class='strength'>" + strength + "</p>";
+
+    return requirementsOk;
+}
 
 function updateSignup() {
-    const u = $("suUser").value.trim();
-    const passOk = suChecks($("suPass").value, u, $("suConfirm").value);
-    const emailOk = /^\S+@\S+\.\S+$/.test($("suEmail").value.trim());
-    const accepted = $("suTerms").checked;
+    const username = byId("suUser").value.trim();
+    const password = byId("suPass").value;
+    const confirm = byId("suConfirm").value;
+    const termsChecked = byId("suTerms").checked;
+    const answered = byId("suAnswer").value.trim() != "";
 
-    termsItem.dataset.state = accepted ? "pass" : ($("suPass").value === "" ? "idle" : "fail");
-    $("suButton").disabled = !(passOk && accepted && USER_RE.test(u) && emailOk && $("suAnswer").value.trim());
+    const requirementsOk = updateChecks(byId("suChecks"), password, username, confirm, termsChecked);
+    byId("suButton").disabled = !(requirementsOk && termsChecked && USER_RE.test(username) && answered);
 }
 
 function updateReset() {
-    $("rsButton").disabled = !rsChecks($("rsPass").value, resetName, $("rsConfirm").value);
+    const requirementsOk = updateChecks(byId("rsChecks"), byId("rsPass").value, resetName, byId("rsConfirm").value);
+    byId("rsButton").disabled = !requirementsOk;
 }
 
-async function show() {
-    let view = location.hash.slice(1);
-    if (!views.includes(view)) view = "login";
-    let me = {};
-    if (view === "welcome") {
-        me = await (await fetch("/api/me")).json();
-        if (!me.name) view = "login";
-    }
-    for (const id of views) $(id).classList.toggle("hidden", id !== view);
-    for (const form of document.querySelectorAll("form")) form.reset();
-    for (const field of document.querySelectorAll("[data-pw]")) field.type = "password";
-    for (const eye of document.querySelectorAll(".eye")) eye.classList.remove("on");
-    step("fgOptions");
-    updateSignup();
-    updateReset();
-    if (me.name) $("welcomeText").textContent = "Welcome, " + me.name + ". You are logged in.";
-    say(flash ? flash.text : "", flash ? flash.ok : false);
-    flash = null;
-}
-
-$("signupForm").addEventListener("input", updateSignup);
-$("resetForm").addEventListener("input", updateReset);
-
-$("signupForm").addEventListener("submit", async (event) => {
+// ---------- Forms ----------
+async function signUp(event) {
     event.preventDefault();
-    const res = await api("signup", {
-        username: $("suUser").value, email: $("suEmail").value, password: $("suPass").value,
-        question: $("suQuestion").value, answer: $("suAnswer").value,
-        terms: $("suTerms").checked
+    const result = await sendToServer("signup", {
+        username: byId("suUser").value,
+        password: byId("suPass").value,
+        question: byId("suQuestion").value,
+        answer: byId("suAnswer").value,
+        terms: byId("suTerms").checked
     });
-    if (res.ok) go("login", res.message); else say(res.message);
-});
-
-$("loginForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const res = await api("login", { username: $("loginUser").value, password: $("loginPass").value });
-    if (res.ok) return go("welcome");
-    say(res.message);
-    $("loginPass").value = "";
-});
-
-$("logoutButton").addEventListener("click", async () => {
-    await api("logout");
-    go("login", "You are logged out.");
-});
-
-for (const button of document.querySelectorAll("[data-method]")) {
-    button.addEventListener("click", () => {
-        method = button.dataset.method;
-        $("askTitle").textContent = method === "email" ? "Email code" : "Security question";
-        step("fgAsk");
-        say("");
-    });
-}
-
-$("askForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    resetName = $("fgUser").value.trim().toLowerCase();
-    resetEmail = $("fgEmail").value.trim().toLowerCase();
-    const body = { username: resetName, email: resetEmail };
-
-    if (method === "email") {
-        const res = await api("forgot/email", body);
-        $("proofLabel").textContent = "Code from your email";
-        say(res.message, true);
+    if (result.ok) {
+        showPage("login", result.message);
     } else {
-        const res = await api("forgot/question", body);
-        $("proofLabel").textContent = res.question;
-        say("Answer your security question to continue.", true);
+        showMessage(result.message, false);
     }
-    step("fgReset");
-    updateReset();
-});
+}
 
-$("resetForm").addEventListener("submit", async (event) => {
+async function logIn(event) {
     event.preventDefault();
-    const res = await api("reset", {
-        username: resetName, email: resetEmail, method: method,
-        proof: $("rsProof").value, password: $("rsPass").value
+    const result = await sendToServer("login", {
+        username: byId("loginUser").value,
+        password: byId("loginPass").value
     });
-    if (res.ok) go("login", res.message); else say(res.message);
-});
+    if (result.ok) {
+        showWelcome(result.name);
+    } else {
+        showMessage(result.message, false);
+        byId("loginPass").value = "";
+    }
+}
 
-for (const input of document.querySelectorAll("[data-pw]")) {
-    const wrap = document.createElement("div");
-    wrap.className = "pw";
-    input.before(wrap);
-    wrap.append(input);
+async function logOut() {
+    await sendToServer("logout");
+    showPage("login", "You are logged out.");
+}
 
-    const eye = document.createElement("button");
-    eye.type = "button";
-    eye.className = "eye";
-    eye.setAttribute("aria-label", "Show password");
-    eye.addEventListener("click", () => {
-        const show = input.type === "password";
-        input.type = show ? "text" : "password";
-        eye.classList.toggle("on", show);
-        eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
+async function askQuestion(event) {
+    event.preventDefault();
+    resetName = byId("fgUser").value.trim().toLowerCase();
+    const result = await sendToServer("forgot/question", { username: resetName });
+    byId("proofLabel").textContent = result.question;
+    showStep("fgReset");
+    showMessage("Answer your security question to continue.", true);
+    updateReset();
+}
+
+async function resetPassword(event) {
+    event.preventDefault();
+    const result = await sendToServer("reset", {
+        username: resetName,
+        answer: byId("rsProof").value,
+        password: byId("rsPass").value
     });
-    wrap.append(eye);
+    if (result.ok) {
+        showPage("login", result.message);
+    } else {
+        showMessage(result.message, false);
+    }
 }
 
-for (const button of document.querySelectorAll("[data-go]")) {
-    button.addEventListener("click", () => { location.hash = button.dataset.go; });
-}
-for (const button of document.querySelectorAll("[data-step]")) {
-    button.addEventListener("click", () => { step(button.dataset.step); say(""); });
+// ---------- Start ----------
+async function start() {
+    for (let i = 0; i < QUESTIONS.length; i++) {
+        byId("suQuestion").add(new Option(QUESTIONS[i], QUESTIONS[i]));
+    }
+    const response = await fetch("/api/me");
+    const data = await response.json();
+    if (data.name) {
+        showWelcome(data.name);
+    } else {
+        showPage("login");
+    }
 }
 
-window.addEventListener("hashchange", show);
-show();
+start();
