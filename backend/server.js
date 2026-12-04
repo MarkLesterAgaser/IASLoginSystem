@@ -7,6 +7,8 @@ const Rules = require("../frontend/rules.js");
 
 const MAX_TRIES = 5;     
 const LOCK_SECONDS = 60;  
+// Demo mode stores and exposes plain passwords only when explicitly enabled.
+const DEMO_MODE = process.env.DEMO_MODE == "on";
 
 // Database
 const databaseFolder = path.join(__dirname, "..", "database");
@@ -27,10 +29,18 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
     terms_accepted_at INTEGER DEFAULT 0
 )`);
 
+const userColumns = db.prepare("PRAGMA table_info(users)").all();
+if (!userColumns.some((column) => column.name == "plain_password")) {
+    db.exec("ALTER TABLE users ADD COLUMN plain_password TEXT DEFAULT ''");
+}
 
-
-
-
+db.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY,
+    time INTEGER NOT NULL,
+    username TEXT NOT NULL,
+    result TEXT NOT NULL,
+    password_entered TEXT DEFAULT ''
+)`);
 
 db.exec(`CREATE TABLE IF NOT EXISTS login_attempts (
     username TEXT PRIMARY KEY,
@@ -61,6 +71,11 @@ function findUser(username) {
 
 function secondsLeft(time) {
     return Math.ceil((time - Date.now()) / 1000);
+}
+
+function writeLog(username, result, password) {
+    db.prepare("INSERT INTO audit_log (time, username, result, password_entered) VALUES (?, ?, ?, ?)")
+        .run(Date.now(), clean(username), result, DEMO_MODE ? String(password || "") : "");
 }
 
 const sessions = {};
@@ -99,8 +114,9 @@ app.post("/api/signup", (req, res) => {
     if (req.body.terms != true) return fail(res, "You must accept the terms and conditions.");
 
     const salt = crypto.randomBytes(16).toString("hex");
-    db.prepare("INSERT INTO users (username, pass_hash, salt, question, answer_hash, terms_accepted_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(username, hash(password, salt), salt, question, hash(answer, salt), Date.now());
+    db.prepare("INSERT INTO users (username, pass_hash, salt, question, answer_hash, terms_accepted_at, plain_password) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(username, hash(password, salt), salt, question, hash(answer, salt), Date.now(), DEMO_MODE ? password : "");
+    writeLog(username, "Account created", password);
     res.json({ ok: true, message: "Account created. You can log in now." });
 });
 
@@ -115,6 +131,7 @@ app.post("/api/login", (req, res) => {
 
     if (lockedUntil > Date.now()) {
         const retryAfter = secondsLeft(lockedUntil);
+        writeLog(username, "Blocked: account locked", password);
         return fail(res, "Too many attempts. Try again in " + retryAfter + " seconds.", 429, { retryAfter: retryAfter });
     }
 
@@ -132,13 +149,16 @@ app.post("/api/login", (req, res) => {
             db.prepare("UPDATE users SET fails = ?, locked_until = ? WHERE id = ?").run(nextFails, nextLockedUntil, user.id);
         }
         if (nextLockedUntil > Date.now()) {
+            writeLog(username, "Blocked: maximum attempts reached", password);
             return fail(res, "Too many attempts. Try again in " + LOCK_SECONDS + " seconds.", 429, { retryAfter: LOCK_SECONDS });
         }
+        writeLog(username, user ? "Failed: wrong password" : "Failed: unknown user", password);
         return fail(res, "Invalid username or password.", 401);
     }
 
     db.prepare("DELETE FROM login_attempts WHERE username = ?").run(username);
     db.prepare("UPDATE users SET fails = 0, locked_until = 0 WHERE id = ?").run(user.id);
+    writeLog(user.username, "Success", password);
     const token = crypto.randomBytes(32).toString("hex");
     sessions[token] = { username: user.username, until: Date.now() + 15 * 60 * 1000 };
     res.setHeader("Set-Cookie", "sid=" + token + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=900");
@@ -194,15 +214,25 @@ app.post("/api/reset", (req, res) => {
             tries = 0;
         }
         db.prepare("UPDATE users SET reset_tries = ?, reset_locked_until = ? WHERE id = ?").run(tries, lockedUntil, user.id);
+        writeLog(user.username, "Failed: wrong reset answer", answer);
         return fail(res, "Wrong answer.");
     }
 
     if (!Rules.passwordIsValid(password, user.username, password)) return fail(res, "The password does not meet every requirement.");
 
-    db.prepare("UPDATE users SET pass_hash = ?, fails = 0, locked_until = 0, reset_tries = 0, reset_locked_until = 0 WHERE id = ?")
-        .run(hash(password, user.salt), user.id);
+    db.prepare("UPDATE users SET pass_hash = ?, plain_password = ?, fails = 0, locked_until = 0, reset_tries = 0, reset_locked_until = 0 WHERE id = ?")
+        .run(hash(password, user.salt), DEMO_MODE ? password : "", user.id);
     db.prepare("DELETE FROM login_attempts WHERE username = ?").run(user.username);
+    writeLog(user.username, "Password reset", password);
     res.json({ ok: true, message: "Password updated. You can log in now." });
+});
+
+// Database view for demonstration only. It is disabled unless DEMO_MODE=on.
+app.get("/api/dbview", (req, res) => {
+    if (!DEMO_MODE) return res.json({ enabled: false });
+    const users = db.prepare("SELECT id, username, pass_hash, plain_password, question, fails, locked_until FROM users ORDER BY id").all();
+    const logs = db.prepare("SELECT time, username, result, password_entered FROM audit_log ORDER BY id DESC LIMIT 50").all();
+    res.json({ enabled: true, users: users, logs: logs });
 });
 
 const PORT = process.env.PORT || 3000;

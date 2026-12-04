@@ -400,3 +400,54 @@ details.terms[open] summary::after {
 label.inline input[type="checkbox"] {
     accent-color: var(--ink);
 }
+
+body {
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.dbPanel {
+    max-width: 1100px;
+}
+
+.dbPanel h2 {
+    margin: 1.5rem 0 0.75rem;
+    font-size: 1.1rem;
+}
+
+.tableWrap {
+    overflow-x: auto;
+}
+
+.tableWrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.tableWrap th,
+.tableWrap td {
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.tableWrap th {
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.secret {
+    display: inline-block;
+    min-width: 9rem;
+    margin: 0;
+    padding-right: 2rem;
+}
+
+.secret button.eye,
+.secret button.eye:hover:not(:disabled) {
+    right: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+}

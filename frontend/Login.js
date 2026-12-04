@@ -102,6 +102,7 @@ function showPage(name, text) {
     updateSignup();
     updateReset();
     showMessage(text || "", true);
+    showDatabase();
 }
 
 function showWelcome(name) {
@@ -118,6 +119,103 @@ function toggleEye(button) {
         input.type = "password";
         button.classList.remove("on");
     }
+}
+
+// ---------- Database view (demo mode) ----------
+function toggleSecret(button) {
+    const text = button.previousElementSibling;
+    if (button.classList.contains("on")) {
+        text.textContent = "********";
+        button.classList.remove("on");
+    } else {
+        text.textContent = text.dataset.value;
+        button.classList.add("on");
+    }
+}
+
+function makeSecretCell(value) {
+    const cell = document.createElement("td");
+    if (value == "") {
+        cell.textContent = "(not stored)";
+        return cell;
+    }
+    const wrap = document.createElement("span");
+    wrap.className = "pw secret";
+
+    const text = document.createElement("span");
+    text.textContent = "********";
+    text.dataset.value = value;
+
+    const eye = document.createElement("button");
+    eye.type = "button";
+    eye.className = "eye";
+    eye.setAttribute("onclick", "toggleSecret(this)");
+    eye.setAttribute("aria-label", "Show or hide");
+
+    wrap.append(text);
+    wrap.append(eye);
+    cell.append(wrap);
+    return cell;
+}
+
+function makeTable(headings, rows, secretColumns) {
+    const table = document.createElement("table");
+    const headRow = table.createTHead().insertRow();
+    for (let i = 0; i < headings.length; i++) {
+        const th = document.createElement("th");
+        th.textContent = headings[i];
+        headRow.append(th);
+    }
+
+    const body = table.createTBody();
+    for (let i = 0; i < rows.length; i++) {
+        const row = body.insertRow();
+        for (let j = 0; j < rows[i].length; j++) {
+            if (secretColumns.includes(j)) {
+                row.append(makeSecretCell(String(rows[i][j])));
+            } else {
+                row.insertCell().textContent = rows[i][j];
+            }
+        }
+    }
+    return table;
+}
+
+async function showDatabase() {
+    const panel = byId("dbPanel");
+    const response = await fetch("/api/dbview");
+    const data = await response.json();
+    const onLoginPage = byId("login") && !byId("login").classList.contains("hidden");
+
+    if (!data.enabled || !onLoginPage) {
+        panel.classList.add("hidden");
+        return;
+    }
+
+    const userRows = [];
+    for (let i = 0; i < data.users.length; i++) {
+        const user = data.users[i];
+        let lock = "none";
+        if (user.locked_until > Date.now()) {
+            lock = "until " + new Date(user.locked_until).toLocaleTimeString();
+        }
+        userRows.push([user.id, user.username, user.pass_hash.substring(0, 20) + "...",
+            user.plain_password, user.question, user.fails, lock]);
+    }
+
+    const logRows = [];
+    for (let i = 0; i < data.logs.length; i++) {
+        const log = data.logs[i];
+        logRows.push([new Date(log.time).toLocaleString(), log.username, log.result, log.password_entered]);
+    }
+
+    byId("dbUsers").textContent = "";
+    byId("dbUsers").append(makeTable(
+        ["id", "username", "pass_hash", "plain password", "security question", "fails", "locked"], userRows, [3]));
+    byId("dbLogs").textContent = "";
+    byId("dbLogs").append(makeTable(
+        ["time", "username", "result", "password entered"], logRows, [3]));
+    panel.classList.remove("hidden");
 }
 
 // ---------- Live checklist ----------
@@ -224,6 +322,7 @@ async function logIn(event) {
         showMessage(result.message, false);
         if (result.retryAfter > 0) lockLogin(result.retryAfter);
         byId("loginPass").value = "";
+        showDatabase();
     }
 }
 
