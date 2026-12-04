@@ -185,11 +185,19 @@ async function showDatabase() {
     const panel = byId("dbPanel");
     const response = await fetch("/api/dbview");
     const data = await response.json();
-    const onLoginPage = byId("login") && !byId("login").classList.contains("hidden");
+    const onLoginPage = !byId("login").classList.contains("hidden");
 
-    if (!data.enabled || !onLoginPage) {
+    if (!onLoginPage) {
         panel.classList.add("hidden");
         return;
+    }
+
+    if (data.demo) {
+        byId("dbNote").textContent = "Demo mode is on. Plain passwords are stored and shown. A real site never does this.";
+        byId("dbUsersBox").classList.remove("hidden");
+    } else {
+        byId("dbNote").textContent = "Every signup, login, and reset is recorded here. Passwords stay hashed and are not stored.";
+        byId("dbUsersBox").classList.add("hidden");
     }
 
     const userRows = [];

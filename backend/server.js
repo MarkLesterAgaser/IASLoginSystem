@@ -116,7 +116,7 @@ app.post("/api/signup", (req, res) => {
     const salt = crypto.randomBytes(16).toString("hex");
     db.prepare("INSERT INTO users (username, pass_hash, salt, question, answer_hash, terms_accepted_at, plain_password) VALUES (?, ?, ?, ?, ?, ?, ?)")
         .run(username, hash(password, salt), salt, question, hash(answer, salt), Date.now(), DEMO_MODE ? password : "");
-    writeLog(username, "Account created", password);
+    writeLog(username, "Signup", password);
     res.json({ ok: true, message: "Account created. You can log in now." });
 });
 
@@ -149,7 +149,7 @@ app.post("/api/login", (req, res) => {
             db.prepare("UPDATE users SET fails = ?, locked_until = ? WHERE id = ?").run(nextFails, nextLockedUntil, user.id);
         }
         if (nextLockedUntil > Date.now()) {
-            writeLog(username, "Blocked: maximum attempts reached", password);
+            writeLog(username, "Blocked: account locked", password);
             return fail(res, "Too many attempts. Try again in " + LOCK_SECONDS + " seconds.", 429, { retryAfter: LOCK_SECONDS });
         }
         writeLog(username, user ? "Failed: wrong password" : "Failed: unknown user", password);
@@ -227,12 +227,14 @@ app.post("/api/reset", (req, res) => {
     res.json({ ok: true, message: "Password updated. You can log in now." });
 });
 
-// Database view for demonstration only. It is disabled unless DEMO_MODE=on.
+// The audit log always shows. Users and plain passwords show only in demo mode.
 app.get("/api/dbview", (req, res) => {
-    if (!DEMO_MODE) return res.json({ enabled: false });
-    const users = db.prepare("SELECT id, username, pass_hash, plain_password, question, fails, locked_until FROM users ORDER BY id").all();
+    let users = [];
+    if (DEMO_MODE) {
+        users = db.prepare("SELECT id, username, pass_hash, plain_password, question, fails, locked_until FROM users ORDER BY id").all();
+    }
     const logs = db.prepare("SELECT time, username, result, password_entered FROM audit_log ORDER BY id DESC LIMIT 50").all();
-    res.json({ enabled: true, users: users, logs: logs });
+    res.json({ demo: DEMO_MODE, users: users, logs: logs });
 });
 
 const PORT = process.env.PORT || 3000;
