@@ -26,11 +26,21 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
     reset_locked_until INTEGER DEFAULT 0,
     terms_accepted_at INTEGER DEFAULT 0
 )`);
+
+
+
+
+
+
 db.exec(`CREATE TABLE IF NOT EXISTS login_attempts (
     username TEXT PRIMARY KEY,
     fails INTEGER NOT NULL DEFAULT 0,
     locked_until INTEGER NOT NULL DEFAULT 0
 )`);
+
+
+
+
 
 // Functions
 function hash(text, salt) {
@@ -195,4 +205,5 @@ app.post("/api/reset", (req, res) => {
     res.json({ ok: true, message: "Password updated. You can log in now." });
 });
 
-app.listen(3000, () => console.log("Open http://localhost:3000"));
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log("Open http://localhost:" + PORT));
