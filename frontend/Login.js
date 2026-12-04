@@ -183,11 +183,16 @@ function makeTable(headings, rows, secretColumns) {
 
 async function showDatabase() {
     const panel = byId("dbPanel");
+    const onWelcomePage = !byId("welcome").classList.contains("hidden");
+
+    if (!onWelcomePage) {
+        panel.classList.add("hidden");
+        return;
+    }
+
     const response = await fetch("/api/dbview");
     const data = await response.json();
-    const onLoginPage = !byId("login").classList.contains("hidden");
-
-    if (!onLoginPage) {
+    if (!data.logs) {
         panel.classList.add("hidden");
         return;
     }
@@ -330,7 +335,6 @@ async function logIn(event) {
         showMessage(result.message, false);
         if (result.retryAfter > 0) lockLogin(result.retryAfter);
         byId("loginPass").value = "";
-        showDatabase();
     }
 }
 

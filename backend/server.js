@@ -227,13 +227,16 @@ app.post("/api/reset", (req, res) => {
     res.json({ ok: true, message: "Password updated. You can log in now." });
 });
 
-// The audit log always shows. Users and plain passwords show only in demo mode.
+// The audit log shows only to logged in users. Users and plain passwords show only in demo mode.
 app.get("/api/dbview", (req, res) => {
+    if (!getSession(req)) {
+        return fail(res, "Please log in first.", 401);
+    }
+    const logs = db.prepare("SELECT time, username, result, password_entered FROM audit_log ORDER BY id DESC LIMIT 50").all();
     let users = [];
     if (DEMO_MODE) {
         users = db.prepare("SELECT id, username, pass_hash, plain_password, question, fails, locked_until FROM users ORDER BY id").all();
     }
-    const logs = db.prepare("SELECT time, username, result, password_entered FROM audit_log ORDER BY id DESC LIMIT 50").all();
     res.json({ demo: DEMO_MODE, users: users, logs: logs });
 });
 
