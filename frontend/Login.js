@@ -1,6 +1,8 @@
 const pages = ["login", "signup", "forgot", "welcome"];
 const forgotSteps = ["fgOptions", "fgAsk", "fgReset"];
 let resetName = "";  // the username typed in forgot password
+let loginLockUntil = 0;
+let loginLockInterval = null;
 
 function byId(id) {
     return document.getElementById(id);
@@ -26,6 +28,36 @@ function showMessage(text, isGood) {
     } else {
         message.className = "error";
     }
+}
+
+function updateLoginLock() {
+    const remaining = Math.ceil((loginLockUntil - Date.now()) / 1000);
+    if (remaining <= 0) {
+        clearInterval(loginLockInterval);
+        loginLockInterval = null;
+        loginLockUntil = 0;
+        byId("loginUser").disabled = false;
+        byId("loginPass").disabled = false;
+        byId("loginForm").querySelector("button[type='submit']").disabled = false;
+        if (!byId("login").classList.contains("hidden")) {
+            showMessage("You can try logging in again.", true);
+        }
+        return;
+    }
+
+    if (!byId("login").classList.contains("hidden")) {
+        showMessage("Too many attempts. Try again in " + remaining + " seconds.", false);
+    }
+}
+
+function lockLogin(seconds) {
+    loginLockUntil = Date.now() + seconds * 1000;
+    byId("loginUser").disabled = true;
+    byId("loginPass").disabled = true;
+    byId("loginForm").querySelector("button[type='submit']").disabled = true;
+    clearInterval(loginLockInterval);
+    updateLoginLock();
+    loginLockInterval = setInterval(updateLoginLock, 1000);
 }
 
 function showStep(stepId) {
@@ -186,6 +218,7 @@ async function logIn(event) {
         showWelcome(result.name);
     } else {
         showMessage(result.message, false);
+        if (result.retryAfter > 0) lockLogin(result.retryAfter);
         byId("loginPass").value = "";
     }
 }
@@ -221,6 +254,9 @@ async function resetPassword(event) {
 
 // ---------- Start ----------
 async function start() {
+    document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState == "visible" && loginLockInterval) updateLoginLock();
+    });
     for (let i = 0; i < QUESTIONS.length; i++) {
         byId("suQuestion").add(new Option(QUESTIONS[i], QUESTIONS[i]));
     }

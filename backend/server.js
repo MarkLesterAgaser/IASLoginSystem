@@ -5,10 +5,10 @@ const express = require("express");
 const { DatabaseSync } = require("node:sqlite");
 const Rules = require("../frontend/rules.js");
 
-const MAX_TRIES = 5;      // wrong tries before a cooldown starts
-const LOCK_SECONDS = 60;  // length of the cooldown
+const MAX_TRIES = 5;     
+const LOCK_SECONDS = 60;  
 
-// ---------- Database ----------
+// Database
 const databaseFolder = path.join(__dirname, "..", "database");
 fs.mkdirSync(databaseFolder, { recursive: true });
 
@@ -26,8 +26,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
     reset_locked_until INTEGER DEFAULT 0,
     terms_accepted_at INTEGER DEFAULT 0
 )`);
+db.exec(`CREATE TABLE IF NOT EXISTS login_attempts (
+    username TEXT PRIMARY KEY,
+    fails INTEGER NOT NULL DEFAULT 0,
+    locked_until INTEGER NOT NULL DEFAULT 0
+)`);
 
-// ---------- Helper functions ----------
+// Functions
 function hash(text, salt) {
     return crypto.scryptSync(text, salt, 64).toString("hex");
 }
@@ -36,8 +41,8 @@ function clean(value) {
     return String(value || "").trim();
 }
 
-function fail(res, message, status) {
-    res.status(status || 400).json({ ok: false, message: message });
+function fail(res, message, status, extra) {
+    res.status(status || 400).json(Object.assign({ ok: false, message: message }, extra || {}));
 }
 
 function findUser(username) {
@@ -48,7 +53,6 @@ function secondsLeft(time) {
     return Math.ceil((time - Date.now()) / 1000);
 }
 
-// ---------- Sessions (kept in memory) ----------
 const sessions = {};
 
 function getSession(req) {
@@ -65,7 +69,7 @@ function getSession(req) {
     return null;
 }
 
-// ---------- Web server ----------
+// Server
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "..", "frontend")));
@@ -93,25 +97,37 @@ app.post("/api/signup", (req, res) => {
 // Log in
 app.post("/api/login", (req, res) => {
     const password = String(req.body.password || "");
-    const user = findUser(req.body.username);
+    const username = clean(req.body.username).toLowerCase();
+    const user = findUser(username);
+    const attempt = db.prepare("SELECT fails, locked_until FROM login_attempts WHERE username = ?").get(username);
+    const fails = attempt ? attempt.fails : (user ? user.fails : 0);
+    const lockedUntil = attempt ? attempt.locked_until : (user ? user.locked_until : 0);
 
-    if (!user) return fail(res, "Invalid username or password.", 401);
-
-    if (user.locked_until > Date.now()) {
-        return fail(res, "Too many attempts. Try again in " + secondsLeft(user.locked_until) + " seconds.", 429);
+    if (lockedUntil > Date.now()) {
+        const retryAfter = secondsLeft(lockedUntil);
+        return fail(res, "Too many attempts. Try again in " + retryAfter + " seconds.", 429, { retryAfter: retryAfter });
     }
 
-    if (hash(password, user.salt) != user.pass_hash) {
-        let fails = user.fails + 1;
-        let lockedUntil = 0;
-        if (fails >= MAX_TRIES) {
-            lockedUntil = Date.now() + LOCK_SECONDS * 1000;
-            fails = 0;
+    if (!user || hash(password, user.salt) != user.pass_hash) {
+        let nextFails = fails + 1;
+        let nextLockedUntil = 0;
+        if (nextFails >= MAX_TRIES) {
+            nextLockedUntil = Date.now() + LOCK_SECONDS * 1000;
+            nextFails = 0;
         }
-        db.prepare("UPDATE users SET fails = ?, locked_until = ? WHERE id = ?").run(fails, lockedUntil, user.id);
+        db.prepare(`INSERT INTO login_attempts (username, fails, locked_until) VALUES (?, ?, ?)
+            ON CONFLICT(username) DO UPDATE SET fails = excluded.fails, locked_until = excluded.locked_until`)
+            .run(username, nextFails, nextLockedUntil);
+        if (user) {
+            db.prepare("UPDATE users SET fails = ?, locked_until = ? WHERE id = ?").run(nextFails, nextLockedUntil, user.id);
+        }
+        if (nextLockedUntil > Date.now()) {
+            return fail(res, "Too many attempts. Try again in " + LOCK_SECONDS + " seconds.", 429, { retryAfter: LOCK_SECONDS });
+        }
         return fail(res, "Invalid username or password.", 401);
     }
 
+    db.prepare("DELETE FROM login_attempts WHERE username = ?").run(username);
     db.prepare("UPDATE users SET fails = 0, locked_until = 0 WHERE id = ?").run(user.id);
     const token = crypto.randomBytes(32).toString("hex");
     sessions[token] = { username: user.username, until: Date.now() + 15 * 60 * 1000 };
@@ -119,7 +135,7 @@ app.post("/api/login", (req, res) => {
     res.json({ ok: true, name: user.username });
 });
 
-// Who is logged in
+// WhoAmI
 app.get("/api/me", (req, res) => {
     const session = getSession(req);
     if (session) {
@@ -137,10 +153,9 @@ app.post("/api/logout", (req, res) => {
     res.json({ ok: true });
 });
 
-// Forgot password, step 1: get the security question
+// Forgot password
 app.post("/api/forgot/question", (req, res) => {
     const user = findUser(req.body.username);
-    // An unknown username gets a made up question, so nobody learns which usernames exist.
     const fakeQuestion = Rules.QUESTIONS[clean(req.body.username).length % Rules.QUESTIONS.length];
     if (user) {
         res.json({ ok: true, question: user.question });
@@ -149,7 +164,7 @@ app.post("/api/forgot/question", (req, res) => {
     }
 });
 
-// Forgot password, step 2: check the answer and save the new password
+// Forgot password reset
 app.post("/api/reset", (req, res) => {
     const user = findUser(req.body.username);
     const answer = clean(req.body.answer).toLowerCase();
@@ -176,6 +191,7 @@ app.post("/api/reset", (req, res) => {
 
     db.prepare("UPDATE users SET pass_hash = ?, fails = 0, locked_until = 0, reset_tries = 0, reset_locked_until = 0 WHERE id = ?")
         .run(hash(password, user.salt), user.id);
+    db.prepare("DELETE FROM login_attempts WHERE username = ?").run(user.username);
     res.json({ ok: true, message: "Password updated. You can log in now." });
 });
 
