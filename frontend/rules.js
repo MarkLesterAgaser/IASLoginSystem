@@ -49,7 +49,6 @@ function checkRequirements(password, username, confirm) {
         { text: "At least 1 small letter", passed: /[a-z]/.test(password) },
         { text: "At least 1 number", passed: /\d/.test(password) },
         { text: "At least 1 symbol", passed: /[^A-Za-z0-9\s]/.test(password) },
-        { text: "No spaces", passed: !/\s/.test(password) },
         { text: "Not the same as, or containing, the username",
           passed: username == "" || !password.toLowerCase().includes(username.toLowerCase()) },
         { text: "Not a common password", passed: !hasCommonPassword(password) },
